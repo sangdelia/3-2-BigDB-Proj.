@@ -1,155 +1,277 @@
 "use strict";
-const form = document.querySelector("#analysis-form");
-const message = document.querySelector("#message");
-const submit = document.querySelector("#submit");
-const clear = document.querySelector("#clear");
+const $ = selector => document.querySelector(selector);
+const form = $("#analysis-form");
+const message = $("#message");
+const marked = $("#context-message");
+const tip = $("#word-tip");
+const submit = $("#submit");
+const clear = $("#clear");
 const examples = Array.from(document.querySelectorAll("[data-example]"));
-const results = document.querySelector("#results");
-const empty = document.querySelector("#empty-state");
-const status = document.querySelector("#status");
-const error = document.querySelector("#input-error");
+const results = $("#results");
+const empty = $("#empty-state");
+const status = $("#status");
+const error = $("#input-error");
+const goldInputs = Array.from(document.querySelectorAll('input[name="gold"]'));
 let busy = false;
 let controller = null;
 let version = 0;
+let last = null; // {a, main, rows} of the latest successful analysis
 
-function invalidate() {
-  version += 1;
-  if (controller) controller.abort();
-  results.hidden = true;
-  empty.hidden = false;
-  document.querySelector("#candidate-list").replaceChildren();
-  document.querySelector("#highlighted-message").replaceChildren();
-  for (const id of ["positive-features", "negative-features", "decision-margin", "decision-calculation", "feature-counts"]) {
-    document.querySelector(`#${id}`).replaceChildren();
-  }
-  document.querySelector("#decision-evidence").hidden = true;
-  error.hidden = true;
-  message.removeAttribute("aria-invalid");
-  status.textContent = "메시지를 입력하면 분석 결과가 나타납니다.";
-}
-function updateCount() {
-  document.querySelector("#character-count").textContent = `${Array.from(message.value).length} / 1,000`;
-}
-function setBusy(value) {
-  busy = value;
-  submit.disabled = value;
-  clear.disabled = value;
-  examples.forEach(button => { button.disabled = value; });
-  message.readOnly = value;
-  document.querySelector("#result-panel").setAttribute("aria-busy", String(value));
-  submit.firstChild.textContent = value ? "분석 중… " : "분석하기 ";
-}
-function showError(text) {
-  error.textContent = text;
-  error.hidden = false;
-  message.setAttribute("aria-invalid", "true");
-  status.textContent = "분석하지 못했습니다. 입력과 안내를 확인하세요.";
-  message.focus();
-}
+
 function node(tag, text, className) {
   const element = document.createElement(tag);
   if (text !== undefined) element.textContent = text;
   if (className) element.className = className;
   return element;
 }
-function renderEvidence(data) {
-  const evidence = data.decision_evidence;
-  document.querySelector("#decision-evidence").hidden = !evidence;
-  if (!evidence) return;
-  const margin = evidence.margin_points;
-  const relation = margin >= 0 ? "높아 유해·공격 표현" : "낮아 일반 표현";
-  document.querySelector("#decision-margin").textContent = `분류 점수 ${data.harmful_score.toFixed(2)}점이 기준 ${data.threshold_score.toFixed(2)}점보다 ${Math.abs(margin).toFixed(2)}점 ${relation}으로 판단했습니다. 문맥에 따라 오판할 수 있습니다.`;
-  for (const direction of ["positive", "negative"]) {
-    const list = document.querySelector(`#${direction}-features`);
-    const items = evidence[`${direction}_features`];
-    list.replaceChildren(...items.map(item => node("li", `“${item.ngram}” · ${item.contribution > 0 ? "+" : ""}${item.contribution.toFixed(3)}`)));
-    if (items.length === 0) list.append(node("li", "해당 방향의 특징 없음"));
-  }
-  document.querySelector("#feature-counts").textContent = `올리는 특징 ${evidence.positive_count}개, 내리는 특징 ${evidence.negative_count}개 중 방향별 최대 6개를 표시합니다. 전체 계산에는 모두 포함됩니다.`;
-  document.querySelector("#decision-calculation").textContent = `기본값 ${evidence.intercept.toFixed(6)} + 올리는 기여 ${evidence.positive_sum.toFixed(6)} + 내리는 기여 (${evidence.negative_sum.toFixed(6)}) = ${evidence.logit.toFixed(6)} (로짓). 이 합을 sigmoid로 변환하고 100을 곱한 값이 분류 점수입니다. 표시된 숫자는 반올림돼 있습니다.`;
+function setGold(value) { goldInputs.forEach(input => { input.checked = input.value === value; }); }
+function gold() { return (goldInputs.find(input => input.checked) || {value: "unknown"}).value; }
+
+function editMode() {
+  hideTip();
+  marked.hidden = true;
+  message.hidden = false;
 }
-function render(data, text) {
-  renderEvidence(data);
-  const rating = data.rating_scores;
-  for (const kind of ["hate", "abuse", "swear"]) {
-    const value = rating ? rating[`${kind}_score`] : null;
-    document.querySelector(`#${kind}-score`).textContent = value === null ? "—" : `${value.toFixed(2)} / 100`;
+function invalidate() {
+  version += 1;
+  if (controller) controller.abort();
+  last = null;
+  results.hidden = true;
+  empty.hidden = false;
+  editMode();
+  marked.replaceChildren();
+  for (const id of ["candidate-list", "highlighted-message", "positive-features", "negative-features", "decision-margin", "decision-calculation", "feature-counts", "limitations-list"]) {
+    $(`#${id}`).replaceChildren();
   }
-  document.querySelector("#rating-note").textContent = !rating ? "평점 모델을 사용할 수 없습니다. 아래 분류 결과를 확인하세요." : rating.recognized_features === 0 ? "인식한 문자 특징이 없어 평점은 판단 보류입니다." : "원래 평점 0·1·2를 0·50·100에 대응한 예측 평균입니다. 정답 확률이나 객관적인 피해 심각도가 아닙니다.";
-  const score = data.harmful_score.toFixed(2);
-  const review = data.label === "review";
-  document.querySelector("#score").textContent = review ? "—" : score;
-  document.querySelector(".score-unit").hidden = review;
-  document.querySelector("#score-meter").hidden = review;
-  document.querySelector("#score-meter").value = data.harmful_score;
-  document.querySelector("#score-meter").setAttribute("aria-valuetext", `${score}점`);
-  const harmful = data.label === "harmful";
-  const verdict = document.querySelector("#verdict");
-  verdict.textContent = review ? "판단 보류" : harmful ? "유해·공격 표현 판단" : "일반 표현 판단";
-  verdict.className = review ? "verdict review" : harmful ? "verdict harmful" : "verdict";
-  document.querySelector("#threshold-note").textContent = review ? "학습된 문자 특징을 인식하지 못했습니다. 기본 계산값은 분석 점수로 표시하지 않습니다." : `판단 기준 ${data.threshold_score.toFixed(1)}점 · 인식 특징 ${data.recognized_feature_count}개 · 정답 확률이나 혐오 강도가 아닌 모델 점수입니다.`;
-  const candidates = data.candidates.filter(item => item.highlight_as_harmful_candidate);
-  const preview = document.querySelector("#highlighted-message");
-  preview.replaceChildren();
+  $("#decision-evidence").hidden = true;
+  error.hidden = true;
+  message.removeAttribute("aria-invalid");
+  status.textContent = "문장을 입력하면 분석 결과가 나타납니다.";
+}
+function updateCount() {
+  const length = Array.from(message.value).length;
+  $("#character-count").textContent = `${length.toLocaleString("ko-KR")} / 1,000자`;
+  if (!busy) submit.disabled = message.value.trim() === "";
+}
+function setBusy(value) {
+  busy = value;
+  submit.disabled = value || message.value.trim() === "";
+  clear.disabled = value;
+  examples.forEach(button => { button.disabled = value; });
+  message.readOnly = value;
+  $("#result-panel").setAttribute("aria-busy", String(value));
+  submit.textContent = value ? "분석 중…" : "분석하기";
+}
+function showError(text) {
+  error.textContent = text;
+  error.hidden = false;
+  message.setAttribute("aria-invalid", "true");
+  status.textContent = "분석하지 못했습니다. 입력과 안내를 확인하세요.";
+  editMode();
+  message.focus();
+}
+function labelOf(label) { return label === "harmful" ? "유해" : label === "clean" ? "정상" : "보류"; }
+
+/* coloured sentence + tooltip */
+function hideTip() { tip.hidden = true; }
+function showTip(span, word) {
+  tip.replaceChildren(node("b", word.text), node("span", "이 단어를 지우면 유해 점수가 떨어지는 정도입니다."));
+  const row = node("div", undefined, "k");
+  row.append(node("span", "기여도"), node("span", word.logit.toFixed(2)));
+  tip.append(row);
+  tip.hidden = false;
+  const canvas = tip.parentElement.getBoundingClientRect();
+  const box = span.getBoundingClientRect();
+  const left = Math.max(0, Math.min(box.left - canvas.left, canvas.width - tip.offsetWidth));
+  tip.style.left = `${left}px`;
+  tip.style.top = `${box.bottom - canvas.top + 8}px`;
+}
+function renderMarked(context, text) {
+  marked.replaceChildren();
   const points = Array.from(text);
   let cursor = 0;
-  [...candidates].sort((a,b) => a.start - b.start).forEach(item => {
-    preview.append(document.createTextNode(points.slice(cursor,item.start).join("")));
-    const mark = node("mark", points.slice(item.start,item.end).join(""));
-    mark.title = `제거 시 점수 ${item.score_drop_points.toFixed(2)}점 감소`;
-    preview.append(mark);
+  let colored = 0;
+  (context ? context.words : []).forEach(word => {
+    marked.append(document.createTextNode(points.slice(cursor, word.start).join("")));
+    const span = node("span", points.slice(word.start, word.end).join(""));
+    if (word.color) {
+      span.className = word.t > 0.55 ? "w deep" : "w";
+      span.style.backgroundColor = word.color;
+      span.tabIndex = 0;
+      span.addEventListener("pointerenter", event => { if (event.pointerType === "mouse") showTip(span, word); });
+      span.addEventListener("pointerleave", event => { if (event.pointerType === "mouse") hideTip(); });
+      span.addEventListener("focus", () => showTip(span, word));
+      span.addEventListener("click", event => { event.stopPropagation(); showTip(span, word); });
+      colored += 1;
+    }
+    marked.append(span);
+    cursor = word.end;
+  });
+  marked.append(document.createTextNode(points.slice(cursor).join("")));
+  message.hidden = true;
+  marked.hidden = false;
+  return colored;
+}
+
+/* model table */
+function outcome(label, truth) {
+  if (truth === "unknown") return ["—", "none"];
+  if (label === "review") return ["보류", "none"];
+  if (label === truth) return ["맞음", "right"];
+  return truth === "clean" ? ["오탐", "fp"] : ["놓침", "fn"];
+}
+function scoreText(score) { return score < 1 ? score.toFixed(1) : Math.round(score).toString(); }
+function modelRow(model) {
+  const row = node("tr");
+  if (model.key === "p") row.className = "main";
+  const head = node("th", model.title);
+  head.scope = "row";
+  head.append(node("small", `${model.subtitle}${model.test_macro_f1 ? ` · ${model.test_macro_f1.toFixed(3)}` : ""}`));
+  const score = node("td", undefined, "num");
+  const label = node("td");
+  const result = node("td");
+  if (model.score === null) {
+    score.textContent = "—";
+    label.append(node("span", "보류", "tag none"));
+  } else {
+    score.append(document.createTextNode(scoreText(model.score)), node("small", Math.round(model.threshold_score).toString()));
+    label.append(node("span", labelOf(model.label), `tag ${model.label}`));
+    const [text, cls] = outcome(model.label, gold());
+    result.append(node("span", text, `tag ${cls}`));
+    model.outcome = text;
+  }
+  row.append(head, score, label, result);
+  return row;
+}
+function renderModels() {
+  if (!last) return;
+  const rows = last.rows.map(model => ({...model}));
+  $("#model-rows").replaceChildren(...rows.map(modelRow));
+  const truth = gold();
+  const summary = $("#model-summary");
+  if (truth === "unknown") { summary.textContent = "정답을 고르면 모델별로 맞음·오탐·놓침을 표시합니다. 예시 문장은 정답이 미리 선택됩니다."; return; }
+  const judged = rows.filter(model => model.outcome && model.outcome !== "보류");
+  const right = judged.filter(model => model.outcome === "맞음");
+  const wrong = judged.filter(model => model.outcome !== "맞음");
+  const p = rows.find(model => model.key === "p");
+  summary.textContent = !judged.length ? "비교할 모델 결과가 없습니다."
+    : !wrong.length ? `${judged.length}개 모델이 모두 맞혔습니다.`
+    : !right.length ? `${judged.length}개 모델이 모두 틀렸습니다 (${wrong[0].outcome}).`
+    : `${judged.length}개 중 ${right.length}개가 맞혔습니다. 틀린 모델: ${wrong.map(model => model.title).join(", ")}${p && p.outcome === "맞음" ? " · 제안 모델 P는 맞혔습니다." : "."}`;
+}
+goldInputs.forEach(input => input.addEventListener("change", renderModels));
+
+/* main verdict */
+function renderVerdict(a, main) {
+  const shown = main || {score: a.harmful_score, label: a.label, threshold_score: a.threshold_score};
+  $("#main-model").textContent = main ? "판정 · 제안 모델 P (KcELECTRA + 문맥)" : "판정 · 문자 모델 A (제안 모델 사용 불가)";
+  const verdict = $(".verdict");
+  verdict.className = `verdict ${shown.label}`;
+  $("#context-verdict").textContent = shown.label === "harmful" ? "유해·공격 표현" : shown.label === "clean" ? "일반 표현" : "판단 보류";
+  $("#context-score").textContent = shown.label === "review" ? "—" : scoreText(shown.score);
+  return shown;
+}
+
+/* model A details (collapsed) */
+function renderA(data, text) {
+  const review = data.label === "review";
+  $("#threshold-note").textContent = review ? "학습된 글자 특징을 인식하지 못해 판단을 보류했습니다."
+    : `점수 ${data.harmful_score.toFixed(1)} · 기준 ${data.threshold_score.toFixed(0)}점 · 인식 특징 ${data.recognized_feature_count}개. 밑줄은 지웠을 때 점수가 떨어지는 구간입니다.`;
+  const candidates = data.candidates.filter(item => item.highlight_as_harmful_candidate);
+  const preview = $("#highlighted-message");
+  const points = Array.from(text);
+  let cursor = 0;
+  [...candidates].sort((x, y) => x.start - y.start).forEach(item => {
+    preview.append(document.createTextNode(points.slice(cursor, item.start).join("")));
+    preview.append(node("mark", points.slice(item.start, item.end).join("")));
     cursor = item.end;
   });
   preview.append(document.createTextNode(points.slice(cursor).join("")));
-  document.querySelector("#candidate-note").textContent = review ? "일반 표현이나 유해 표현으로 확정할 근거가 없습니다. 문맥을 포함해 다시 입력하거나 사람이 검토하세요." : candidates.length ? `${candidates.length}개 후보 · 밑줄과 점수 차이는 6종 분류 모델의 근거이며 K-HATERS 평점의 근거는 아닙니다.` : (harmful ? "강조할 표현의 근거가 부족합니다. 문장 판단과 구간 설명은 별개입니다." : "유해 후보로 강조한 구간이 없습니다. 단어 하나만으로 유해 표현을 확정하지 않습니다.");
-  const list = document.querySelector("#candidate-list");
-  list.replaceChildren();
-  const comparisons = harmful ? data.candidates.filter(item => item.highlight_as_harmful_candidate || item.score_drop_points === null) : [];
-  comparisons.forEach((item,index) => {
+  $("#candidate-note").textContent = candidates.length ? `${candidates.length}개 구간` : "밑줄 친 구간이 없습니다.";
+  const list = $("#candidate-list");
+  candidates.forEach((item, index) => {
     const card = node("article", undefined, "candidate");
-    const heading = node("div", undefined, "candidate-heading");
     const valid = item.score_drop_points !== null && item.score_without !== null;
-    heading.append(node("h3", `후보 ${index+1} · ${item.text}`, "candidate-title"), node("span", valid ? `−${item.score_drop_points.toFixed(2)}점` : "비교 보류", valid ? "delta" : "metric-label"));
-    card.append(heading, node("p", valid ? `이 구간 제거 시 ${score} → ${item.score_without.toFixed(2)}점. 삭제에 따라 문장 의미도 달라질 수 있습니다.` : "이 구간을 지우면 인식 특징이 0개입니다. 기본값과의 차이를 유해성 근거로 표시하지 않습니다."));
-    const features = node("ul", undefined, "feature-list");
-    features.setAttribute("aria-label", `후보 ${index+1}의 실제 모델 특징과 기여`);
-    item.evidence.forEach(evidence => features.append(node("li", `“${evidence.ngram}” · ${evidence.occurrence_contribution.toFixed(3)}`)));
-    const details = node("details", undefined, "limitations");
-    details.append(node("summary", "이 후보의 양의 특징 보기"), features);
-    card.append(details);
+    card.append(node("h3", `${index + 1}. ${item.text}`), node("p", valid ? `지우면 ${data.harmful_score.toFixed(1)} → ${item.score_without.toFixed(1)}점 (−${item.score_drop_points.toFixed(1)})` : "비교 보류"));
     list.append(card);
   });
-  const limitations = document.querySelector("#limitations-list");
-  limitations.replaceChildren(...data.limitations.map(text => node("li", text)));
+  const evidence = data.decision_evidence;
+  $("#decision-evidence").hidden = !evidence;
+  if (evidence) {
+    $("#decision-margin").textContent = `기준보다 ${Math.abs(evidence.margin_points).toFixed(1)}점 ${evidence.margin_points >= 0 ? "높음" : "낮음"}`;
+    for (const direction of ["positive", "negative"]) {
+      const items = evidence[`${direction}_features`];
+      $(`#${direction}-features`).replaceChildren(...(items.length ? items.map(item => node("li", `“${item.ngram}” ${item.contribution > 0 ? "+" : ""}${item.contribution.toFixed(2)}`)) : [node("li", "없음")]));
+    }
+    $("#feature-counts").textContent = `올리는 특징 ${evidence.positive_count}개, 내리는 특징 ${evidence.negative_count}개 중 방향별 최대 6개`;
+    $("#decision-calculation").textContent = `기본값 ${evidence.intercept.toFixed(3)} + 올림 ${evidence.positive_sum.toFixed(3)} + 내림 (${evidence.negative_sum.toFixed(3)}) = ${evidence.logit.toFixed(3)} (로짓)`;
+  }
+  $("#limitations-list").replaceChildren(...data.limitations.map(item => node("li", item)));
+}
+
+function render(a, main, compared, text) {
+  const charRow = {key: "a", title: "A 문자", subtitle: "TF-IDF + LR", test_macro_f1: 0.7784,
+    score: a.label === "review" ? null : a.harmful_score, threshold_score: a.threshold_score, label: a.label};
+  last = {a, main, rows: [...(compared ? compared.models : []), charRow]};
+  const shown = renderVerdict(a, main);
+  const harmful = shown.label === "harmful";
+  const colored = renderMarked(main, text);
+  $("#context-note").textContent = !main ? "제안 모델을 불러오지 못해 문자 모델 결과를 표시합니다."
+    : harmful ? (colored ? `${shown.threshold_score.toFixed(0)}점 이상이면 유해 · 색칠된 단어를 누르거나 마우스를 올리면 기여도가 보입니다.` : `${shown.threshold_score.toFixed(0)}점 이상이면 유해 · 판정에 크게 기여한 단일 단어가 없습니다.`)
+    : `${shown.threshold_score.toFixed(0)}점 이상이면 유해 · 정상 판정이라 색칠하지 않았습니다.`;
+  renderModels();
+  renderA(a, text);
   empty.hidden = true;
   results.hidden = false;
-  status.textContent = "분석이 완료됐습니다. 점수와 표현 후보의 근거를 확인하세요.";
-  document.querySelector("#result-title").focus();
+  status.textContent = `분석 완료. ${$("#context-verdict").textContent}, ${$("#context-score").textContent}점.`;
 }
-message.addEventListener("input", () => { invalidate(); updateCount(); });
-clear.addEventListener("click", () => { if (busy) return; message.value = ""; invalidate(); updateCount(); message.focus(); });
-examples.forEach(button => button.addEventListener("click", () => { if (busy) return; message.value = button.dataset.example; invalidate(); updateCount(); message.focus(); }));
+
+message.addEventListener("input", () => { invalidate(); setGold("unknown"); examples.forEach(b => b.classList.remove("on")); updateCount(); });
+marked.addEventListener("click", () => { if (busy) return; editMode(); message.focus(); });
+marked.addEventListener("keydown", event => { if (event.key === "Enter" && event.target === marked) { editMode(); message.focus(); } });
+document.addEventListener("click", event => { if (!tip.hidden && !event.target.closest(".w")) hideTip(); });
+clear.addEventListener("click", () => {
+  if (busy) return;
+  message.value = "";
+  invalidate(); setGold("unknown"); examples.forEach(b => b.classList.remove("on")); updateCount(); message.focus();
+});
+examples.forEach(button => button.addEventListener("click", () => {
+  if (busy) return;
+  message.value = button.dataset.example;
+  invalidate();
+  setGold(button.dataset.gold || "unknown");
+  examples.forEach(b => b.classList.toggle("on", b === button));
+  updateCount();
+  form.requestSubmit();
+}));
 form.addEventListener("submit", async event => {
   event.preventDefault();
   if (busy) return;
+  const keepGold = gold();
   invalidate();
+  setGold(keepGold);
   const text = message.value;
-  if (!text.trim() || !/[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]/u.test(text)) { showError("한글이 포함된 메시지를 입력하세요."); return; }
-  if (Array.from(text).length > 1000) { showError("메시지를 1,000자 이내로 줄여주세요."); return; }
+  if (!text.trim() || !/[ᄀ-ᇿ㄰-㆏가-힣]/u.test(text)) { showError("한글이 포함된 문장을 입력하세요."); return; }
+  if (Array.from(text).length > 1000) { showError("문장을 1,000자 이내로 줄여주세요."); return; }
   const current = version;
   controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+  const timeout = setTimeout(() => controller.abort(), 20000);
   setBusy(true);
-  status.textContent = "학습된 한국어 모델로 메시지와 표현 후보를 분석하고 있습니다.";
+  status.textContent = "문장을 분석하고 있습니다.";
   try {
-    const response = await fetch("/api/korean/predict", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text}),signal:controller.signal,cache:"no-store",credentials:"omit"});
+    const options = {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text}), signal: controller.signal, cache: "no-store", credentials: "omit"};
+    const contextRequest = fetch("/api/korean/highlight", options).then(r => r.ok ? r.json() : null).catch(() => null);
+    const compareRequest = fetch("/api/korean/compare", options).then(r => r.ok ? r.json() : null).catch(() => null);
+    const response = await fetch("/api/korean/predict", options);
     if (!response.ok) {
       if (response.status === 503) throw new Error("분석 모델을 사용할 수 없습니다. 서버의 모델 준비 상태를 확인해주세요.");
       if (response.status === 422 || response.status === 413) throw new Error("입력 형식이나 길이를 확인해주세요.");
       throw new Error("분석 요청에 실패했습니다. 잠시 후 다시 시도해주세요.");
     }
-    const data = await response.json();
-    if (current === version) render(data, text);
+    const a = await response.json();
+    const main = await contextRequest;
+    const compared = await compareRequest;
+    if (current === version) render(a, main, compared, text);
   } catch (failure) {
     if (current === version) showError(failure.name === "AbortError" ? "응답 시간이 길어 분석을 중단했습니다. 다시 시도해주세요." : failure.message);
   } finally {
@@ -159,4 +281,4 @@ form.addEventListener("submit", async event => {
   }
 });
 window.addEventListener("pagehide", () => { if (controller) controller.abort(); });
-window.addEventListener("pageshow", () => { message.value=""; invalidate(); updateCount(); setBusy(false); });
+window.addEventListener("pageshow", () => { message.value = ""; invalidate(); setGold("unknown"); updateCount(); setBusy(false); });
