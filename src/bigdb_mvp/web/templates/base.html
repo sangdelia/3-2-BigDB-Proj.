@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="{% block description %}{% endblock %}">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}{% endblock %} · 혐오체인</title>
+  <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <script src="{{ url_for('static', filename='theme.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</head>
+<body>
+  <header class="nav">
+    <a class="logo" href="/">혐오체인</a>
+    <nav class="tabs" aria-label="페이지">
+      <a href="/"{% if active == 'detect' %} aria-current="page"{% endif %}>탐지하기</a>
+      <a href="/data-model"{% if active == 'data' %} aria-current="page"{% endif %}>데이터·모델</a>
+      <a href="/analysis"{% if active == 'analysis' %} aria-current="page"{% endif %}>분석 결과</a>
+    </nav>
+    <button id="theme-toggle" class="theme" type="button" aria-label="다크 모드로 전환">다크</button>
+  </header>
+  <main>
+{% block main %}{% endblock %}
+  </main>
+  <footer>입력한 문장은 저장하지 않습니다 · AI 기반 빅데이터 프로젝트, 혐오체인</footer>
+</body>
+</html>

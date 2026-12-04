@@ -152,7 +152,50 @@ def test_page_and_assets_are_local_and_serve(model_service: KoreanModelService) 
     assert 'id="message"' in response.text
     assert 'id="candidate-list"' in response.text
     assert "https://" not in response.text
-    for path in ("/static/app.css", "/static/app.js", "/static/icon.svg"):
+    analysis = client.get("/analysis")
+    assert analysis.status_code == 200
+    assert 'id="errors"' in analysis.text
+    assert 'aria-current="page"' in analysis.text
+    assert "https://" not in analysis.text
+    assert "app.js" not in analysis.text
+    data_page = client.get("/data-model")
+    assert data_page.status_code == 200
+    assert 'id="sources"' in data_page.text and "CC BY-NC-ND 4.0" in data_page.text
+    assert 'src="https://' not in data_page.text and 'stylesheet" href="https://' not in data_page.text
+    for path in ("/static/app.css", "/static/app.js", "/static/theme.js", "/static/icon.svg"):
         with client.get(path) as asset:
             assert asset.status_code == 200
             assert asset.headers["Cache-Control"] == "no-store"
+
+
+class _FakeModel:
+    """Stands in for a transformer classifier: fixed score, own threshold."""
+
+    def __init__(self, key: str, score: float) -> None:
+        self.key, self.score = key, score
+
+    def row(self, text: str) -> dict[str, object]:
+        return {"key": self.key, "title": self.key, "subtitle": "", "score": self.score, "threshold_score": 50.0,
+                "label": "harmful" if self.score >= 50 else "clean", "test_macro_f1": 0.8}
+
+    def analyze(self, text: str) -> dict[str, object]:
+        return {**self.row(text), "words": []}
+
+
+def test_compare_lists_every_model_and_highlight_uses_main(model_service: KoreanModelService) -> None:
+    from bigdb_mvp.context_model import ModelSet
+
+    models = ModelSet(_FakeModel("p", 10.0), [_FakeModel("kcelectra", 70.0), _FakeModel("a2", 30.0)])  # pyright: ignore[reportArgumentType]
+    client = create_korean_app(model_service, model_set=models).test_client()
+    compared = client.post("/api/korean/compare", json={"text": "너는 바보가 아니야"})
+    assert compared.status_code == 200
+    rows = compared.get_json()["models"]
+    assert [r["key"] for r in rows] == ["p", "kcelectra", "a2"]
+    assert [r["label"] for r in rows] == ["clean", "harmful", "clean"]
+    main = client.post("/api/korean/highlight", json={"text": "너는 바보가 아니야"}).get_json()
+    assert main["key"] == "p"
+    assert "너는" not in compared.text and compared.headers["Cache-Control"] == "no-store"
+    assert "rating_scores" not in client.post("/api/korean/predict", json={"text": "너는 바보가 아니야"}).get_json() or \
+        client.post("/api/korean/predict", json={"text": "너는 바보가 아니야"}).get_json()["rating_scores"] is None
+    empty = create_korean_app(model_service).test_client().post("/api/korean/compare", json={"text": "안녕하세요"})
+    assert empty.status_code == 503

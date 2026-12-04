@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}데이터와 모델{% endblock %}
+{% block description %}학습에 쓴 6개 공개 데이터, 데이터 파이프라인, 제안 모델과 비교 모델의 구조·학습 설정, 평가 방법을 정리했습니다.{% endblock %}
+{% block main %}
+    <section class="hero" aria-labelledby="page-title">
+      <h1 id="page-title">데이터와 모델</h1>
+      <p>어떤 데이터로, 어떤 모델을, 어떻게 학습하고 평가했는지 정리했습니다.</p>
+    </section>
+
+    <section id="how" class="block first" aria-labelledby="how-title">
+      <h2 id="how-title">작동 방식</h2>
+      <ol class="steps">
+        <li><b>판정</b><span>제안 모델 P(KcELECTRA + 문맥)가 문장 전체를 읽고 유해 점수를 냅니다. 44점 이상이면 유해입니다.</span></li>
+        <li><b>단어 색칠</b><span>단어를 하나씩 지워 보고, P의 점수가 크게 떨어지는 단어일수록 노랑에서 빨강으로 칠합니다. 유해로 판정한 문장만 칠합니다.</span></li>
+        <li><b>모델 비교</b><span>같은 문장을 비교 모델 5종(KcELECTRA, KcBERT, A2 mDeBERTa, KLUE-RoBERTa, A 문자 모델)에도 넣어 점수와 판정을 나란히 보여줍니다.</span></li>
+      </ol>
+      <p class="block-lead">결과는 모델의 판단이며 정답이 아닙니다. 인용, 부정, 돌려 말하기에서 틀릴 수 있습니다.</p>
+    </section>
+
+    <section id="pipeline" class="block" aria-labelledby="pipeline-title">
+      <h2 id="pipeline-title">데이터 파이프라인</h2>
+      <p class="block-lead">6개 공개 데이터를 하나의 형식으로 모으고, Hadoop·Spark로 정제·집계한 뒤 학습·검증·시험 데이터로 나눴습니다.</p>
+      <ol class="pipeline">
+        <li><span class="tool-tag">Python</span><b>수집·공통화</b><span>출처마다 다른 형식과 라벨을 공통 형식(문장, 유해/정상, 출처)으로 변환</span><em>316,571문장</em></li>
+        <li><span class="tool-tag">HDFS</span><b>Bronze 적재</b><span>공통화한 원본을 그대로 저장하고, 다시 읽어 해시가 같은지 확인</span><em>316,571문장</em></li>
+        <li><span class="tool-tag">Spark</span><b>정제</b><span>공백 정규화 · 같은 문장에 유해/정상이 함께 붙은 경우 모두 제외 · 같은 문장은 하나로 병합</span><em>충돌 −1,638 · 중복 −3,272</em></li>
+        <li><span class="tool-tag">HDFS</span><b>Silver 저장</b><span>학습에 쓰는 정제된 말뭉치</span><em>311,661문장</em></li>
+        <li><span class="tool-tag">Spark SQL · MapReduce</span><b>Gold 집계</b><span>출처별·라벨별·길이별 건수를 두 방식으로 각각 계산</span><em>EDA 대시보드</em></li>
+        <li><span class="tool-tag">Python</span><b>교차 검증</b><span>Spark와 MapReduce 집계, 제외 건수를 독립적으로 다시 계산해 일치 확인</span><em>검증 항목 7개 모두 일치</em></li>
+        <li><span class="tool-tag">Python</span><b>그룹 분할</b><span>같은 글·기사에서 나온 문장이 학습과 시험에 나뉘어 들어가지 않도록 묶어서 80:10:10 분할</span><em>249,732 / 30,580 / 31,349</em></li>
+      </ol>
+    </section>
+
+    <section id="sources" class="block" aria-labelledby="sources-title">
+      <h2 id="sources-title">6개 공개 데이터</h2>
+      <p class="block-lead">모두 사람이 직접 라벨을 붙인 한국어 데이터입니다. 원래 라벨을 유해/정상 두 가지로 바꿔 합쳤습니다. 같은 '유해'라도 출처마다 기준이 다르며, 이 차이가 오류 분석에서 다시 나타납니다.</p>
+      <div class="table-wrap">
+        <table class="sources">
+          <thead><tr><th scope="col">데이터</th><th scope="col">도메인</th><th scope="col">문장 수</th><th scope="col">유해 비율</th><th scope="col">유해로 본 원래 라벨</th><th scope="col">라이선스</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><a href="https://huggingface.co/datasets/humane-lab/K-HATERS" rel="noreferrer">K-HATERS</a></th><td>뉴스 댓글</td><td class="n">168,727</td><td class="n">73.4%</td><td>offensive, L1·L2 hate (normal은 정상)</td><td><span class="lic">CC BY 4.0</span></td></tr>
+            <tr><th scope="row"><a href="https://github.com/adlnlp/K-MHaS" rel="noreferrer">K-MHaS</a></th><td>뉴스 댓글</td><td class="n">78,540</td><td class="n">45.4%</td><td>혐오 범주 0–7 중 하나 이상 (8 비혐오는 정상)</td><td><span class="lic">CC BY-SA 4.0</span></td></tr>
+            <tr><th scope="row"><a href="https://github.com/boychaboy/KOLD" rel="noreferrer">KOLD</a></th><td>뉴스 댓글·기사 제목</td><td class="n">40,178</td><td class="n">50.4%</td><td>공격적 표현(OFF) 표시</td><td><span class="lic warn">명시 없음</span> 연구용 로컬 분석</td></tr>
+            <tr><th scope="row"><a href="https://github.com/smilegate-ai/korean_unsmile_dataset" rel="noreferrer">Korean UnSmile</a></th><td>온라인 커뮤니티 문장</td><td class="n">14,984</td><td class="n">75.1%</td><td>혐오 범주 또는 악플/욕설 (clean은 정상)</td><td><span class="lic">CC BY-NC-ND 4.0</span> 비상업 연구</td></tr>
+            <tr><th scope="row"><a href="https://github.com/kocohub/korean-hate-speech" rel="noreferrer">BEEP!</a></th><td>연예 뉴스 댓글</td><td class="n">7,123</td><td class="n">54.0%</td><td>offensive, hate (none은 정상)</td><td><span class="lic">CC BY-SA 4.0</span></td></tr>
+            <tr><th scope="row">NIKL AI말평</th><td>대화 발화</td><td class="n">2,109</td><td class="n">67.2%</td><td>inappropriate (appropriate는 정상)</td><td><span class="lic warn">기관 약관</span> 허가된 로컬 사용</td></tr>
+          </tbody>
+          <tfoot><tr><th scope="row">합계</th><td></td><td class="n">311,661</td><td class="n">63.0%</td><td colspan="2">학습 249,732 · 검증 30,580 · 시험 31,349</td></tr></tfoot>
+        </table>
+      </div>
+      <p class="block-lead note">이 서비스는 원문 데이터를 배포하지 않고 학습된 모델의 점수만 보여줍니다. 각 데이터의 저작권은 원 저작자에게 있으며, UnSmile은 비상업 연구 목적으로만, KOLD와 NIKL은 공개 범위가 확인될 때까지 연구용 로컬 분석으로만 사용했습니다.</p>
+    </section>
+
+    <section id="models" class="block" aria-labelledby="models-title">
+      <h2 id="models-title">제안 모델과 비교 모델</h2>
+      <p class="block-lead">비교 모델 다섯 개는 모두 같은 데이터·같은 분할·같은 학습 규칙으로 저희가 다시 학습했습니다. 그래서 점수 차이는 데이터나 설정이 아니라 모델 자체의 차이입니다.</p>
+
+      <div class="method">
+        <h3>사전학습 모델과 미세조정</h3>
+        <ol>
+          <li><b>사전학습:</b> 다른 연구팀이 수십 GB의 문장으로 "빈칸에 들어갈 단어 맞히기" 같은 연습을 시켜, 언어를 미리 익힌 모델을 공개합니다. 유해 표현에 대해서는 아직 모릅니다.</li>
+          <li><b>미세조정:</b> 저희가 그 모델 끝에 "유해/정상" 출력 칸을 붙이고, 학습 문장 249,732개와 정답으로 3번(epoch) 더 학습시킵니다. 이때 모델 전체의 값이 조금씩 바뀝니다.</li>
+          <li><b>토크나이저:</b> 모델은 글자를 그대로 읽지 못해 문장을 '토큰' 조각으로 잘라 읽습니다. 어떤 조각 사전을 가졌는지는 사전학습 때 정해지고, 한국어 댓글을 얼마나 자연스럽게 자르는지가 성능에 영향을 줍니다.</li>
+        </ol>
+      </div>
+
+      <h3 class="sub-title">사전학습 모델 4종</h3>
+      <div class="table-wrap">
+        <table class="bases">
+          <thead><tr><th scope="col">모델</th><th scope="col">미리 학습한 글</th><th scope="col">사전학습 방식</th><th scope="col">어휘 · 크기</th><th scope="col">"너는 바보가 아니야"를 자른 결과</th><th scope="col">시험 F1</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><a href="https://huggingface.co/beomi/KcELECTRA-base-v2022" rel="noreferrer">KcELECTRA</a><small>beomi · 2022</small></th><td>네이버 뉴스 댓글·대댓글</td><td>ELECTRA: 작은 모델이 몇 단어를 그럴듯한 다른 단어로 바꿔 넣고, 본 모델이 어느 단어가 바뀌었는지 찾아냄. 모든 단어에서 학습 신호를 얻어 효율적</td><td>5.4만 조각 · 1.28억</td><td class="tok">너는 · 바보가 · 아니야<small>문장당 평균 20.9조각</small></td><td class="n">0.838<small>3회 평균</small></td></tr>
+            <tr><th scope="row"><a href="https://huggingface.co/beomi/kcbert-base" rel="noreferrer">KcBERT</a><small>beomi · 2020</small></th><td>네이버 뉴스 댓글·대댓글</td><td>BERT: 문장의 일부 단어를 가리고(마스킹) 가려진 단어를 맞힘 + 두 문장이 이어지는지 맞힘</td><td>3만 조각 · 1.09억</td><td class="tok">너는 · 바보가 · 아니야<small>21.8조각</small></td><td class="n">0.821</td></tr>
+            <tr><th scope="row"><a href="https://huggingface.co/klue/roberta-base" rel="noreferrer">KLUE-RoBERTa</a><small>KLUE 벤치마크 팀 · 2021</small></th><td>뉴스·위키백과·모두의 말뭉치 등 정제된 한국어 문서</td><td>RoBERTa: BERT의 가리고 맞히기를 더 많은 글로 더 오래 학습, 문장 연결 맞히기는 뺌</td><td>3.2만 조각 · 1.11억</td><td class="tok">너 · ##는 · 바보 · ##가 · 아니야<small>28.0조각</small></td><td class="n">0.810</td></tr>
+            <tr><th scope="row"><a href="https://huggingface.co/microsoft/mdeberta-v3-base" rel="noreferrer">mDeBERTa-v3</a> (A2)<small>Microsoft · 2021</small></th><td>100개 언어 웹 문서 (CC100)</td><td>DeBERTa-v3: 단어의 '내용'과 '위치'를 따로 계산하는 구조 + ELECTRA 방식의 바뀐 단어 찾기</td><td>25만 조각 · 2.79억<small>그중 1.93억(69%)이 어휘 표</small></td><td class="tok">▁ · 너 · 는 · ▁바 · 보 · 가 · ▁아니 · 야<small>35.5조각</small></td><td class="n">0.811<small>3회 평균</small></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="block-lead note">네 모델 모두 본체는 12층·768차원으로 같은 크기입니다. mDeBERTa가 2.5배 커 보이는 것은 100개 언어용 어휘 표 때문입니다. 한국어 몫은 작아서 '바보'를 '바'와 '보'로 쪼개 읽습니다. 반대로 댓글로 학습한 KcELECTRA·KcBERT는 '바보가'를 한 덩어리로 읽고, 'ㅋㅋ'·'헛소리' 같은 댓글 말투도 사전에 있습니다. 결과도 댓글 사전학습 모델 &gt; 일반 한국어·다국어 모델 순이었습니다.</p>
+
+      <div class="model-cards">
+        <article class="model-card main">
+          <p class="lab">제안 · 판정 · 단어 색칠</p>
+          <h3>P: KcELECTRA + 문맥</h3>
+          <dl>
+            <dt>출발점</dt><dd>위 비교에서 가장 강한 KcELECTRA</dd>
+            <dt>추가한 것</dt><dd>댓글이 달린 기사 제목·앞 댓글을 문장 앞에 붙여 입력 ([문맥] + [문장], 최대 192조각). 오류 분석에서 문맥 누락이 원인으로 확인됨</dd>
+            <dt>학습 요령</dt><dd>학습 중 문맥을 50% 확률로 빼서, 이 웹처럼 문장만 들어와도 동작하게 함</dd>
+            <dt>판정 기준</dt><dd>44점 (검증 데이터에서 Macro-F1 최대)</dd>
+            <dt>성능</dt><dd>시험 0.845 ± 0.002 (3회 평균) · 문장만 넣으면 0.838 · APEACH 0.881</dd>
+          </dl>
+        </article>
+        <article class="model-card">
+          <p class="lab">비교 · 사전학습 없음</p>
+          <h3>A 문자 모델</h3>
+          <dl>
+            <dt>구조</dt><dd>문장을 2–5글자 조각으로 잘라 자주 나오는 20만 개의 TF-IDF 값을 만들고, 로지스틱 회귀로 판정</dd>
+            <dt>특징</dt><dd>미리 배운 언어 지식 없이 이 데이터만으로 학습. CPU로 약 2분</dd>
+            <dt>판정 기준</dt><dd>43점</dd>
+            <dt>성능</dt><dd>시험 0.778 · 탐지율 83.5% · 오탐률 27.8%</dd>
+            <dt>한계</dt><dd>글자만 봐서 '쓰레기 분리수거'처럼 같은 글자가 다른 뜻일 때 오탐</dd>
+          </dl>
+        </article>
+        <article class="model-card">
+          <p class="lab">공통 학습 설정</p>
+          <h3>모든 사전학습 모델</h3>
+          <dl>
+            <dt>학습</dt><dd>3 epoch · 학습률 2e-5 · 배치 32 · 최대 128조각 (P만 192)</dd>
+            <dt>불균형 보정</dt><dd>유해 63% / 정상 37%라서, 정상 문장의 오류에 더 큰 벌점</dd>
+            <dt>선택</dt><dd>epoch와 판정 기준 모두 검증 데이터로만 고름. 시험 데이터는 마지막 평가에만 사용</dd>
+            <dt>반복</dt><dd>A2·KcELECTRA·P는 시작값(시드)을 바꿔 3번씩 학습해 운이 아닌지 확인</dd>
+            <dt>장비</dt><dd>RTX A6000 1장, 모델당 약 50–90분</dd>
+          </dl>
+        </article>
+      </div>
+      <div class="method">
+        <h3>단어 색칠은 어떻게 계산하나요?</h3>
+        <ol>
+          <li>제안 모델 P로 원래 문장의 점수를 냅니다.</li>
+          <li>단어(띄어쓰기 단위)를 하나씩 지운 문장들의 점수를 냅니다.</li>
+          <li>점수가 떨어진 정도(로짓 차이)가 그 단어의 기여도입니다. 0.25 이상만 칠합니다.</li>
+          <li>기여도 3 이상은 가장 진한 빨강, 그 아래는 노랑과 빨강 사이로 칠합니다. 유해 판정 문장만 칠합니다.</li>
+        </ol>
+        <p class="sub">사람이 직접 표시한 유해 구간(K-HATERS·KOLD 10,619문장)과 비교하면, 가장 진하게 칠한 단어가 사람 표시 안에 있는 비율이 80.8%입니다 (A2 79.9%, A 73.2%, 무작위로 칠하면 F1 0.25).</p>
+      </div>
+    </section>
+
+    <section id="evaluation" class="block" aria-labelledby="eval-title">
+      <h2 id="eval-title">평가 방법</h2>
+      <p class="block-lead">새로 라벨을 붙이지 않고, 이미 있는 정답 세 가지로 평가했습니다.</p>
+      <div class="eval-grid">
+        <div class="eval-card"><b>데이터셋 원래 라벨</b><span>시험 31,349문장과 외부 데이터 APEACH 3,768문장. 성능표와 오류 유형 분석에 사용</span></div>
+        <div class="eval-card"><b>설계한 대조쌍 40개</b><span>단어는 같고 뜻만 다른 문장 쌍(시래기국 / 시래기 같은 놈). 두 문장을 모두 맞혀야 정답. A 18쌍 · A2 27쌍 · KcELECTRA 29쌍 · P 32쌍</span></div>
+        <div class="eval-card"><b>사람이 표시한 유해 구간</b><span>K-HATERS·KOLD에서 주석자가 표시한 단어 구간. 단어 색칠이 맞는 곳을 칠하는지 확인</span></div>
+      </div>
+      <dl class="terms">
+        <dt>탐지율</dt><dd>유해 문장 중 유해로 찾은 비율</dd>
+        <dt>오탐률</dt><dd>정상 문장 중 유해로 잘못 판정한 비율</dd>
+        <dt>Macro-F1</dt><dd>유해 쪽 F1과 정상 쪽 F1의 평균. 두 종류를 고르게 맞혀야 높음 (0–1)</dd>
+        <dt>McNemar 검정</dt><dd>같은 문장에서 한 모델만 맞힌 수를 서로 비교해 차이가 우연인지 판단 (p &lt; 0.05면 유의)</dd>
+        <dt>시드 반복</dt><dd>같은 설정을 무작위 시작값만 바꿔 3번 학습해, 차이가 학습 운 때문인지 확인</dd>
+      </dl>
+    </section>
+{% endblock %}
