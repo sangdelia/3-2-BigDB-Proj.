@@ -11,6 +11,9 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from bigdb_mvp.context_model import ContextModel, ModelSet, load_model_set
 from bigdb_mvp.experiments.classification_contracts import ExperimentError
+from bigdb_mvp.khaters_score import ScoreModel
+from bigdb_mvp.khaters_score import predict as predict_ratings
+from bigdb_mvp.khaters_score_artifact import load_score_model
 from bigdb_mvp.korean_model import (
     ROOT,
     KoreanModelService,
@@ -42,7 +45,9 @@ def _load_demo_model() -> KoreanModelService:
     )
 
 
-def _predict(predictor: KoreanModelService | ExperimentError) -> Response:
+def _predict(
+    predictor: KoreanModelService | ExperimentError, score_model: ScoreModel | None
+) -> Response:
     """Validate at the boundary and return real model scores and evidence."""
     if request.mimetype != "application/json":
         response = jsonify({"error": "json_required"})
@@ -63,6 +68,12 @@ def _predict(predictor: KoreanModelService | ExperimentError) -> Response:
         case KoreanModelService():
             try:
                 result = predictor.predict(parsed)
+                if score_model is not None:
+                    result = result.model_copy(
+                        update={
+                            "rating_scores": predict_ratings(score_model, parsed.text),
+                        },
+                    )
             except ExperimentError:
                 response = jsonify({"error": "analysis_unavailable"})
                 response.status_code = 503
@@ -112,6 +123,7 @@ def create_korean_app(
     service: KoreanModelService | ExperimentError | None = None,
     *,
     trust_proxy_https: bool = False,
+    score_model: ScoreModel | None = None,
     context_model: ContextModel | None = None,
     model_set: ModelSet | None = None,
 ) -> Flask:
@@ -126,6 +138,12 @@ def create_korean_app(
         predictor = service if service is not None else _load_demo_model()
     except (OSError, ValidationError, ExperimentError):
         predictor = ExperimentError("model_unavailable")
+    scorer = score_model
+    if service is None and scorer is None:
+        try:
+            scorer = load_score_model(ROOT)
+        except (OSError, ValidationError, ExperimentError):
+            scorer = None
     if model_set is not None:
         models = model_set
     elif context_model is not None:
@@ -157,7 +175,7 @@ def create_korean_app(
         return Response(render_template("analysis.html", active="analysis"), mimetype="text/html")
 
     def predict() -> Response:
-        return _predict(predictor)
+        return _predict(predictor, scorer)
 
     def highlight() -> Response:
         return _transformer_route(models, compare=False)

@@ -195,7 +195,8 @@ def test_compare_lists_every_model_and_highlight_uses_main(model_service: Korean
     main = client.post("/api/korean/highlight", json={"text": "너는 바보가 아니야"}).get_json()
     assert main["key"] == "p"
     assert "너는" not in compared.text and compared.headers["Cache-Control"] == "no-store"
-    assert "rating_scores" not in client.post("/api/korean/predict", json={"text": "너는 바보가 아니야"}).get_json() or \
-        client.post("/api/korean/predict", json={"text": "너는 바보가 아니야"}).get_json()["rating_scores"] is None
+    predicted = client.post("/api/korean/predict", json={"text": "너는 바보가 아니야"})
+    assert predicted.status_code == 200
+    assert predicted.get_json()["rating_scores"] is None
     empty = create_korean_app(model_service).test_client().post("/api/korean/compare", json={"text": "안녕하세요"})
     assert empty.status_code == 503
