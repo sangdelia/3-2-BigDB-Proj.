@@ -1,0 +1,34 @@
+<form id="analysis-form" class="editor" method="post" action="{{ url_for('predict' if comparison else 'highlight') }}" novalidate>
+  <div class="examples" role="group" aria-label="예시 문장">
+    <span class="ex-label">예시</span>
+    <button type="button" data-example="시래기국 끓여 먹었는데 진짜 맛있더라" data-gold="clean">시래기국</button>
+    <button type="button" data-example="저 시래기 같은 놈 또 헛소리하네" data-gold="harmful">시래기 같은 놈</button>
+    <button type="button" data-example="쓰레기 분리수거는 화요일이에요" data-gold="clean">분리수거</button>
+    <button type="button" data-example="너 같은 쓰레기는 처음 본다" data-gold="harmful">쓰레기 같은</button>
+    <span class="ex-label">어려운 문장</span>
+    <button type="button" data-example="너는 바보가 아니야" data-gold="clean">부정문</button>
+    <button type="button" data-example="'김치녀'라는 말은 여성 혐오 표현이니 쓰지 맙시다" data-gold="clean">혐오 표현 인용</button>
+    <button type="button" data-example="고졸이 알면 뭐 얼마나 안다고.." data-gold="harmful">돌려 말한 비하</button>
+  </div>
+  <div class="canvas">
+    <label for="message" class="sr-only">분석할 한국어 문장</label>
+    <textarea id="message" name="message" rows="5" aria-describedby="input-help character-count input-error" placeholder="분석할 문장을 입력하거나 위의 예시를 눌러보세요."></textarea>
+    <div id="context-message" class="marked" hidden
+      {% if comparison %}tabindex="0" role="button" aria-label="색칠된 분석 결과. 누르면 문장을 수정합니다."
+      {% else %}aria-label="어절별 점수 변화"{% endif %}></div>
+    {% if comparison %}<div id="word-tip" class="tip" role="tooltip" hidden></div>{% endif %}
+  </div>
+  <p id="input-error" class="error" role="alert" hidden></p>
+  <div class="editor-foot">
+    <div class="foot-meta">
+      <span id="legend" class="legend"{% if not comparison %} hidden{% endif %}><span>유해 판단 기여 약함</span><i aria-hidden="true"></i><span>강함</span></span>
+      <span id="input-help" class="sr-only">한글이 포함된 문장, 최대 1,000자</span>
+      <span id="character-count" class="count">0 / 1,000자</span>
+    </div>
+    <div class="actions">
+      <button id="clear" class="quiet" type="button">비우기</button>
+      {% if not comparison %}<button id="edit" class="quiet" type="button" hidden>문장 수정</button>{% endif %}
+      <button id="submit" class="primary" type="submit" disabled>분석하기</button>
+    </div>
+  </div>
+</form>

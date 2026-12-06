@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}모델 비교{% endblock %}
+{% block description %}같은 한국어 문장을 분류 모델 6개가 어떻게 판정하는지 비교합니다.{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='app.js') }}" defer></script>{% endblock %}
+{% block main %}
+    <section class="hero" aria-labelledby="page-title">
+      <h1 id="page-title">같은 문장, 모델별 판정</h1>
+      <p>제안 모델 P와 비교 모델들이 같은 문장을 어떻게 봤는지 확인하세요.</p>
+    </section>
+
+    <section class="tool" id="result-panel" data-comparison aria-busy="false" aria-label="모델별 문장 분석">
+      {% include "sentence_input.html" %}
+
+      <aside class="side" aria-labelledby="result-title">
+        <h2 id="result-title" class="sr-only" tabindex="-1">분석 결과</h2>
+        <p id="status" class="sr-only" role="status" aria-live="polite">문장을 입력하면 분석 결과가 나타납니다.</p>
+        <div id="empty-state" class="empty">
+          <p class="lab">분석 결과</p>
+          <p>문장을 분석하면 제안 모델의 판정과 모델 6종의 점수가 여기에 나타납니다.</p>
+        </div>
+        <div id="results" hidden>
+          <p class="lab" id="main-model">판정 · 제안 모델 P</p>
+          <p class="verdict"><i id="verdict-dot" aria-hidden="true"></i><span id="context-verdict"></span></p>
+          <p class="big"><span id="context-score">0</span><small>/ 100</small></p>
+          <p id="context-note" class="sub"></p>
+
+          <hr>
+          <div class="models-head">
+            <p class="lab">모델별 점수</p>
+            <fieldset class="gold">
+              <legend>정답</legend>
+              <label><input type="radio" name="gold" value="unknown" checked><span>모름</span></label>
+              <label><input type="radio" name="gold" value="clean"><span>정상</span></label>
+              <label><input type="radio" name="gold" value="harmful"><span>유해</span></label>
+            </fieldset>
+          </div>
+          <table class="models">
+            <thead><tr><th scope="col">모델</th><th scope="col">점수<small>기준</small></th><th scope="col">판정</th><th scope="col">결과</th></tr></thead>
+            <tbody id="model-rows"></tbody>
+          </table>
+          <p class="sub">점수는 각 모델의 유해 확률 × 100이고, 모델마다 검증 데이터로 정한 기준 이상이면 유해입니다. 모델 이름 아래 숫자는 시험 Macro-F1입니다.</p>
+          <p id="model-summary" class="sub"></p>
+
+          <details class="more">
+            <summary>문자 모델 A의 근거 자세히 보기</summary>
+            <p id="threshold-note" class="sub"></p>
+            <div id="highlighted-message" class="a-preview"></div>
+            <p id="candidate-note" class="sub"></p>
+            <div id="candidate-list"></div>
+            <section id="decision-evidence" hidden aria-label="분류 점수에 영향을 준 문자 특징">
+              <p id="decision-margin" class="sub"></p>
+              <p class="sub">점수를 올리는 특징</p><ul id="positive-features" class="chips"></ul>
+              <p class="sub">점수를 내리는 특징</p><ul id="negative-features" class="chips"></ul>
+              <p id="feature-counts" class="sub"></p>
+              <p id="decision-calculation" class="sub"></p>
+            </section>
+            <ul id="limitations-list" class="sub list"></ul>
+          </details>
+        </div>
+      </aside>
+    </section>
+
+    <p class="more-link">결과는 모델의 판단이며 정답이 아닙니다. <a href="/analysis">모델 성능과 오류 분석 보기 →</a></p>
+{% endblock %}

@@ -6,6 +6,9 @@ const marked = $("#context-message");
 const tip = $("#word-tip");
 const submit = $("#submit");
 const clear = $("#clear");
+const edit = $("#edit");
+const panel = $("#result-panel");
+const comparison = panel.hasAttribute("data-comparison");
 const examples = Array.from(document.querySelectorAll("[data-example]"));
 const results = $("#results");
 const empty = $("#empty-state");
@@ -31,6 +34,8 @@ function editMode() {
   hideTip();
   marked.hidden = true;
   message.hidden = false;
+  if (edit) edit.hidden = true;
+  if (!comparison) $("#legend").hidden = true;
 }
 function invalidate() {
   version += 1;
@@ -40,10 +45,16 @@ function invalidate() {
   empty.hidden = false;
   editMode();
   marked.replaceChildren();
-  for (const id of ["candidate-list", "highlighted-message", "positive-features", "negative-features", "decision-margin", "decision-calculation", "feature-counts", "limitations-list"]) {
-    $(`#${id}`).replaceChildren();
+  if (comparison) {
+    for (const id of ["candidate-list", "highlighted-message", "positive-features", "negative-features", "decision-margin", "decision-calculation", "feature-counts", "limitations-list"]) {
+      $(`#${id}`).replaceChildren();
+    }
+    $("#decision-evidence").hidden = true;
+  } else {
+    $("#word-effect").hidden = true;
+    $("#word-empty").hidden = false;
+    $("#word-instruction").hidden = true;
   }
-  $("#decision-evidence").hidden = true;
   error.hidden = true;
   message.removeAttribute("aria-invalid");
   status.textContent = "문장을 입력하면 분석 결과가 나타납니다.";
@@ -57,9 +68,10 @@ function setBusy(value) {
   busy = value;
   submit.disabled = value || message.value.trim() === "";
   clear.disabled = value;
+  if (edit) edit.disabled = value;
   examples.forEach(button => { button.disabled = value; });
   message.readOnly = value;
-  $("#result-panel").setAttribute("aria-busy", String(value));
+  panel.setAttribute("aria-busy", String(value));
   submit.textContent = value ? "분석 중…" : "분석하기";
 }
 function showError(text) {
@@ -73,7 +85,7 @@ function showError(text) {
 function labelOf(label) { return label === "harmful" ? "유해" : label === "clean" ? "정상" : "보류"; }
 
 /* coloured sentence + tooltip */
-function hideTip() { tip.hidden = true; }
+function hideTip() { if (tip) tip.hidden = true; }
 function showTip(span, word) {
   tip.replaceChildren(node("b", word.text), node("span", "이 단어를 지우면 유해 점수가 떨어지는 정도입니다."));
   const row = node("div", undefined, "k");
@@ -86,22 +98,34 @@ function showTip(span, word) {
   tip.style.left = `${left}px`;
   tip.style.top = `${box.bottom - canvas.top + 8}px`;
 }
-function renderMarked(context, text) {
+function renderMarked(context, text, selectWord) {
   marked.replaceChildren();
   const points = Array.from(text);
+  const choices = [];
   let cursor = 0;
   let colored = 0;
   (context ? context.words : []).forEach(word => {
     marked.append(document.createTextNode(points.slice(cursor, word.start).join("")));
-    const span = node("span", points.slice(word.start, word.end).join(""));
+    const interactive = selectWord && (word.color || Math.abs(word.points) >= 0.01);
+    const span = node(interactive ? "button" : "span", points.slice(word.start, word.end).join(""));
+    if (interactive) {
+      span.type = "button";
+      span.classList.add("word-choice");
+      span.setAttribute("aria-pressed", "false");
+      span.addEventListener("click", () => selectWord(span, word));
+      choices.push({button: span, word});
+    }
     if (word.color) {
-      span.className = word.t > 0.55 ? "w deep" : "w";
+      span.classList.add("w");
+      if (word.t > 0.55) span.classList.add("deep");
       span.style.backgroundColor = word.color;
-      span.tabIndex = 0;
-      span.addEventListener("pointerenter", event => { if (event.pointerType === "mouse") showTip(span, word); });
-      span.addEventListener("pointerleave", event => { if (event.pointerType === "mouse") hideTip(); });
-      span.addEventListener("focus", () => showTip(span, word));
-      span.addEventListener("click", event => { event.stopPropagation(); showTip(span, word); });
+      if (comparison) {
+        span.tabIndex = 0;
+        span.addEventListener("pointerenter", event => { if (event.pointerType === "mouse") showTip(span, word); });
+        span.addEventListener("pointerleave", event => { if (event.pointerType === "mouse") hideTip(); });
+        span.addEventListener("focus", () => showTip(span, word));
+        span.addEventListener("click", event => { event.stopPropagation(); showTip(span, word); });
+      }
       colored += 1;
     }
     marked.append(span);
@@ -110,7 +134,7 @@ function renderMarked(context, text) {
   marked.append(document.createTextNode(points.slice(cursor).join("")));
   message.hidden = true;
   marked.hidden = false;
-  return colored;
+  return {colored, choices};
 }
 
 /* model table */
@@ -161,7 +185,7 @@ function renderModels() {
 }
 goldInputs.forEach(input => input.addEventListener("change", renderModels));
 
-/* main verdict */
+/* comparison verdict */
 function renderVerdict(a, main) {
   const shown = main || {score: a.harmful_score, label: a.label, threshold_score: a.threshold_score};
   $("#main-model").textContent = main ? "판정 · 제안 모델 P (KcELECTRA + 문맥)" : "판정 · 문자 모델 A (제안 모델 사용 불가)";
@@ -215,7 +239,7 @@ function render(a, main, compared, text) {
   last = {a, main, rows: [...(compared ? compared.models : []), charRow]};
   const shown = renderVerdict(a, main);
   const harmful = shown.label === "harmful";
-  const colored = renderMarked(main, text);
+  const {colored} = renderMarked(main, text);
   $("#context-note").textContent = !main ? "제안 모델을 불러오지 못해 문자 모델 결과를 표시합니다."
     : harmful ? (colored ? `${shown.threshold_score.toFixed(0)}점 이상이면 유해 · 색칠된 단어를 누르거나 마우스를 올리면 기여도가 보입니다.` : `${shown.threshold_score.toFixed(0)}점 이상이면 유해 · 판정에 크게 기여한 단일 단어가 없습니다.`)
     : `${shown.threshold_score.toFixed(0)}점 이상이면 유해 · 정상 판정이라 색칠하지 않았습니다.`;
@@ -226,10 +250,52 @@ function render(a, main, compared, text) {
   status.textContent = `분석 완료. ${$("#context-verdict").textContent}, ${$("#context-score").textContent}점.`;
 }
 
+function renderDetection(main, text) {
+  const {score, threshold_score: threshold, label} = main;
+  const verdict = label === "harmful" ? "혐오" : "비혐오";
+  const margin = score - threshold;
+  const points = (value) => value.toFixed(2);
+  const difference = (value) => Math.abs(value) < 0.01 ? "0.01점 미만" : `${points(Math.abs(value))}점`;
+  $(".verdict").className = `verdict ${label}`;
+  $("#context-verdict").textContent = verdict;
+  $("#context-score").textContent = points(score);
+  $("#p-threshold").textContent = `${points(threshold)}점`;
+  $("#p-margin").textContent = margin === 0 ? "기준과 같음" : `${difference(margin)} ${margin > 0 ? "높음" : "낮음"}`;
+  $("#context-note").textContent = `${points(threshold)}점 이상이면 혐오로 판정합니다.`;
+
+  function selectWord(button, word) {
+    marked.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+    button.setAttribute("aria-pressed", "true");
+    const after = Math.min(100, Math.max(0, score - word.points));
+    $("#word-selected").textContent = `‘${word.text}’ 제외`;
+    $("#word-before").textContent = points(score);
+    $("#word-after").textContent = points(after);
+    $("#word-delta").textContent = `${difference(word.points)} ${word.points > 0 ? "감소" : "증가"} · ${after >= threshold ? "혐오" : "비혐오"}`;
+    $("#word-effect").hidden = false;
+    $("#word-empty").hidden = true;
+  }
+
+  const {colored, choices} = renderMarked(main, text, selectWord);
+  const best = choices.reduce((largest, item) =>
+    !largest || Math.abs(item.word.points) > Math.abs(largest.word.points) ? item : largest, null);
+  if (best) selectWord(best.button, best.word);
+  $("#word-instruction").hidden = choices.length < 2;
+  $("#legend").hidden = colored === 0;
+  edit.hidden = false;
+  empty.hidden = true;
+  results.hidden = false;
+  status.textContent = `분석 완료. ${verdict}, ${points(score)}점.`;
+}
+
 message.addEventListener("input", () => { invalidate(); setGold("unknown"); examples.forEach(b => b.classList.remove("on")); updateCount(); });
-marked.addEventListener("click", () => { if (busy) return; editMode(); message.focus(); });
-marked.addEventListener("keydown", event => { if (event.key === "Enter" && event.target === marked) { editMode(); message.focus(); } });
-document.addEventListener("click", event => { if (!tip.hidden && !event.target.closest(".w")) hideTip(); });
+function editSentence() { if (!busy) { editMode(); message.focus(); } }
+if (comparison) {
+  marked.addEventListener("click", editSentence);
+  marked.addEventListener("keydown", event => { if (event.key === "Enter" && event.target === marked) editSentence(); });
+  document.addEventListener("click", event => { if (!tip.hidden && !event.target.closest(".w")) hideTip(); });
+} else {
+  edit.addEventListener("click", editSentence);
+}
 clear.addEventListener("click", () => {
   if (busy) return;
   message.value = "";
@@ -260,18 +326,23 @@ form.addEventListener("submit", async event => {
   status.textContent = "문장을 분석하고 있습니다.";
   try {
     const options = {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text}), signal: controller.signal, cache: "no-store", credentials: "omit"};
-    const contextRequest = fetch("/api/korean/highlight", options).then(r => r.ok ? r.json() : null).catch(() => null);
-    const compareRequest = fetch("/api/korean/compare", options).then(r => r.ok ? r.json() : null).catch(() => null);
-    const response = await fetch("/api/korean/predict", options);
+    const optional = path => fetch(path, options).then(r => r.ok ? r.json() : null).catch(() => null);
+    const contextRequest = comparison ? optional("/api/korean/highlight") : null;
+    const compareRequest = comparison ? optional("/api/korean/compare") : null;
+    const response = await fetch(form.action, options);
     if (!response.ok) {
       if (response.status === 503) throw new Error("분석 모델을 사용할 수 없습니다. 서버의 모델 준비 상태를 확인해주세요.");
       if (response.status === 422 || response.status === 413) throw new Error("입력 형식이나 길이를 확인해주세요.");
       throw new Error("분석 요청에 실패했습니다. 잠시 후 다시 시도해주세요.");
     }
-    const a = await response.json();
+    const data = await response.json();
+    if (!comparison) {
+      if (current === version) renderDetection(data, text);
+      return;
+    }
     const main = await contextRequest;
     const compared = await compareRequest;
-    if (current === version) render(a, main, compared, text);
+    if (current === version) render(data, main, compared, text);
   } catch (failure) {
     if (current === version) showError(failure.name === "AbortError" ? "응답 시간이 길어 분석을 중단했습니다. 다시 시도해주세요." : failure.message);
   } finally {

@@ -168,6 +168,12 @@ def create_korean_app(
     def index() -> Response:
         return Response(render_template("index.html", active="detect"), mimetype="text/html")
 
+    def model_comparison() -> Response:
+        return Response(
+            render_template("compare.html", active="compare", comparison=True),
+            mimetype="text/html",
+        )
+
     def data_model() -> Response:
         return Response(render_template("data_model.html", active="data"), mimetype="text/html")
 
@@ -190,6 +196,7 @@ def create_korean_app(
 
     _ = app.after_request(secure)
     _ = app.get("/")(index)
+    _ = app.get("/compare")(model_comparison)
     _ = app.get("/data-model")(data_model)
     _ = app.get("/analysis")(analysis)
     _ = app.post("/api/korean/predict")(predict)

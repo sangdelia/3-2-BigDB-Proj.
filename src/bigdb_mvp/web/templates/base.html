@@ -16,6 +16,7 @@
     <a class="logo" href="/">혐오체인</a>
     <nav class="tabs" aria-label="페이지">
       <a href="/"{% if active == 'detect' %} aria-current="page"{% endif %}>탐지하기</a>
+      <a href="{{ url_for('model_comparison') }}"{% if active == 'compare' %} aria-current="page"{% endif %}>모델 비교</a>
       <a href="/data-model"{% if active == 'data' %} aria-current="page"{% endif %}>데이터·모델</a>
       <a href="/analysis"{% if active == 'analysis' %} aria-current="page"{% endif %}>분석 결과</a>
     </nav>

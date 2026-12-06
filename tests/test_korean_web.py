@@ -150,8 +150,17 @@ def test_page_and_assets_are_local_and_serve(model_service: KoreanModelService) 
     assert response.status_code == 200
     assert 'lang="ko"' in response.text
     assert 'id="message"' in response.text
-    assert 'id="candidate-list"' in response.text
+    assert 'action="/api/korean/highlight"' in response.text
+    assert 'id="p-threshold"' in response.text
+    assert 'id="word-effect"' in response.text
+    assert 'id="model-rows"' not in response.text
     assert "https://" not in response.text
+    comparison = client.get("/compare")
+    assert comparison.status_code == 200
+    assert 'action="/api/korean/predict"' in comparison.text
+    assert 'id="model-rows"' in comparison.text
+    assert 'id="candidate-list"' in comparison.text
+    assert 'href="/compare" aria-current="page"' in comparison.text
     analysis = client.get("/analysis")
     assert analysis.status_code == 200
     assert 'id="errors"' in analysis.text

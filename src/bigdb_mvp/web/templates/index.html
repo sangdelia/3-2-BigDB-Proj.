@@ -1,94 +1,50 @@
 {% extends "base.html" %}
 {% block title %}한국어 유해표현 탐지{% endblock %}
-{% block description %}한국어 문장의 유해·공격 표현을 제안 모델로 판정하고, 판단에 영향을 준 단어와 비교 모델 6종의 점수를 함께 보여주는 연구용 시연입니다.{% endblock %}
+{% block description %}제안 모델 P로 한국어 문장의 혐오·비혐오 판정과 어절별 점수 변화를 확인합니다.{% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='app.js') }}" defer></script>{% endblock %}
 {% block main %}
     <section class="hero" aria-labelledby="page-title">
-      <h1 id="page-title">문장 속 유해 표현을 찾아드립니다</h1>
-      <p>제안 모델이 판정하고 판단에 영향을 준 단어를 표시합니다. 같은 문장에 비교 모델들이 매긴 점수도 함께 보여줍니다.</p>
+      <h1 id="page-title">문장 속 혐오 표현 탐지</h1>
+      <p>제안 모델 P의 판정과 그 판단에 영향을 준 어절을 확인하세요.</p>
     </section>
 
-    <section class="tool" id="result-panel" aria-busy="false" aria-label="문장 분석">
-      <form id="analysis-form" class="editor" method="post" action="/api/korean/predict" novalidate>
-        <div class="examples" role="group" aria-label="예시 문장">
-          <span class="ex-label">예시</span>
-          <button type="button" data-example="시래기국 끓여 먹었는데 진짜 맛있더라" data-gold="clean">시래기국</button>
-          <button type="button" data-example="저 시래기 같은 놈 또 헛소리하네" data-gold="harmful">시래기 같은 놈</button>
-          <button type="button" data-example="쓰레기 분리수거는 화요일이에요" data-gold="clean">분리수거</button>
-          <button type="button" data-example="너 같은 쓰레기는 처음 본다" data-gold="harmful">쓰레기 같은</button>
-          <span class="ex-label">어려운 문장</span>
-          <button type="button" data-example="너는 바보가 아니야" data-gold="clean">부정문</button>
-          <button type="button" data-example="'김치녀'라는 말은 여성 혐오 표현이니 쓰지 맙시다" data-gold="clean">혐오 표현 인용</button>
-          <button type="button" data-example="고졸이 알면 뭐 얼마나 안다고.." data-gold="harmful">돌려 말한 비하</button>
-        </div>
-        <div class="canvas">
-          <label for="message" class="sr-only">분석할 한국어 문장</label>
-          <textarea id="message" name="message" rows="5" aria-describedby="input-help character-count input-error" placeholder="분석할 문장을 입력하거나 위의 예시를 눌러보세요."></textarea>
-          <div id="context-message" class="marked" hidden tabindex="0" role="button" aria-label="색칠된 분석 결과. 누르면 문장을 수정합니다."></div>
-          <div id="word-tip" class="tip" role="tooltip" hidden></div>
-        </div>
-        <p id="input-error" class="error" role="alert" hidden></p>
-        <div class="editor-foot">
-          <div class="foot-meta">
-            <span id="legend" class="legend"><span>영향 약함</span><i aria-hidden="true"></i><span>강함</span></span>
-            <span id="input-help" class="sr-only">한글이 포함된 문장, 최대 1,000자</span>
-            <span id="character-count" class="count">0 / 1,000자</span>
-          </div>
-          <div class="actions">
-            <button id="clear" class="quiet" type="button">비우기</button>
-            <button id="submit" class="primary" type="submit" disabled>분석하기</button>
-          </div>
-        </div>
-      </form>
-
+    <section class="tool detection" id="result-panel" aria-busy="false" aria-label="문장 분석">
+      {% include "sentence_input.html" %}
       <aside class="side" aria-labelledby="result-title">
         <h2 id="result-title" class="sr-only" tabindex="-1">분석 결과</h2>
         <p id="status" class="sr-only" role="status" aria-live="polite">문장을 입력하면 분석 결과가 나타납니다.</p>
         <div id="empty-state" class="empty">
           <p class="lab">분석 결과</p>
-          <p>문장을 분석하면 제안 모델의 판정과 모델 6종의 점수가 여기에 나타납니다.</p>
+          <p>문장을 분석하면 P의 판정과 점수가 표시됩니다.</p>
         </div>
         <div id="results" hidden>
           <p class="lab" id="main-model">판정 · 제안 모델 P</p>
-          <p class="verdict"><i id="verdict-dot" aria-hidden="true"></i><span id="context-verdict"></span></p>
-          <p class="big"><span id="context-score">0</span><small>/ 100</small></p>
+          <p class="verdict"><i aria-hidden="true"></i><span id="context-verdict"></span></p>
+          <p class="big"><span id="context-score"></span><small>/ 100</small></p>
+          <p class="sub">유해 확률 × 100</p>
+          <dl class="p-metrics">
+            <div><dt>판정 기준</dt><dd id="p-threshold"></dd></div>
+            <div><dt>기준과 차이</dt><dd id="p-margin"></dd></div>
+          </dl>
           <p id="context-note" class="sub"></p>
-
-          <hr>
-          <div class="models-head">
-            <p class="lab">모델별 점수</p>
-            <fieldset class="gold">
-              <legend>정답</legend>
-              <label><input type="radio" name="gold" value="unknown" checked><span>모름</span></label>
-              <label><input type="radio" name="gold" value="clean"><span>정상</span></label>
-              <label><input type="radio" name="gold" value="harmful"><span>유해</span></label>
-            </fieldset>
-          </div>
-          <table class="models">
-            <thead><tr><th scope="col">모델</th><th scope="col">점수<small>기준</small></th><th scope="col">판정</th><th scope="col">결과</th></tr></thead>
-            <tbody id="model-rows"></tbody>
-          </table>
-          <p class="sub">점수는 각 모델의 유해 확률 × 100이고, 모델마다 검증 데이터로 정한 기준 이상이면 유해입니다. 모델 이름 아래 숫자는 시험 Macro-F1입니다.</p>
-          <p id="model-summary" class="sub"></p>
-
+          <section class="word-effect" aria-labelledby="word-effect-title">
+            <h3 id="word-effect-title">어절을 뺐을 때</h3>
+            <p id="word-empty" class="sub">점수 변화를 확인할 수 있는 어절이 없습니다.</p>
+            <div id="word-effect" aria-live="polite" hidden>
+              <p id="word-selected" class="word-selected"></p>
+              <p class="word-change"><span id="word-before"></span><span aria-hidden="true"> → </span><span class="sr-only">에서</span><span id="word-after"></span>점</p>
+              <p id="word-delta" class="sub"></p>
+            </div>
+            <p id="word-instruction" class="sub" hidden>문장에서 표시된 어절을 눌러 비교할 수 있습니다.</p>
+          </section>
           <details class="more">
-            <summary>문자 모델 A의 근거 자세히 보기</summary>
-            <p id="threshold-note" class="sub"></p>
-            <div id="highlighted-message" class="a-preview"></div>
-            <p id="candidate-note" class="sub"></p>
-            <div id="candidate-list"></div>
-            <section id="decision-evidence" hidden aria-label="분류 점수에 영향을 준 문자 특징">
-              <p id="decision-margin" class="sub"></p>
-              <p class="sub">점수를 올리는 특징</p><ul id="positive-features" class="chips"></ul>
-              <p class="sub">점수를 내리는 특징</p><ul id="negative-features" class="chips"></ul>
-              <p id="feature-counts" class="sub"></p>
-              <p id="decision-calculation" class="sub"></p>
-            </section>
-            <ul id="limitations-list" class="sub list"></ul>
+            <summary>점수와 색 표시 기준</summary>
+            <p class="sub">P는 고정된 검증 기준점 이상이면 혐오로 판정합니다. 웹 분석에는 입력 문장만 사용합니다.</p>
+            <p class="sub">어절을 하나씩 빼고 나머지 문장을 다시 채점합니다. 색이 진할수록 해당 어절이 이 문장의 유해 판정에 더 크게 기여한 것입니다.</p>
           </details>
         </div>
       </aside>
     </section>
 
-    <p class="more-link">결과는 모델의 판단이며 정답이 아닙니다. <a href="/analysis">모델 성능과 오류 분석 보기 →</a></p>
+    <p class="more-link"><a href="{{ url_for('model_comparison') }}">모델 비교 →</a></p>
 {% endblock %}
