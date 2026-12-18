@@ -1,0 +1,243 @@
+{
+  "lexicon": [
+    "쓰레기",
+    "쓰래기",
+    "시래기",
+    "병신",
+    "븅신",
+    "시발",
+    "씨발",
+    "ㅅㅂ",
+    "새끼",
+    "미친",
+    "바보",
+    "멍청",
+    "개새",
+    "꺼져",
+    "닥쳐",
+    "또라이",
+    "한남",
+    "김치녀",
+    "틀딱",
+    "짱깨"
+  ],
+  "negation_regex": "(이|가) 아니|아니(야|다|에요|예요|잖|지|라|고|었|던|ㅂ니다|요)|지 ?않|지 ?마|안 (되|해|돼|하|좋)",
+  "results": {
+    "all": {
+      "n": 31349,
+      "clean": 11599,
+      "harmful": 19750,
+      "model_a": {
+        "count": 31349,
+        "accuracy": 0.7932629429965868,
+        "macro_f1": 0.7783795379256254,
+        "harmful_precision": 0.8363839172539674,
+        "harmful_recall": 0.835240506329114,
+        "harmful_f1": 0.8358118207382261,
+        "false_positive_rate": 0.27821363910681957,
+        "tn": 8372,
+        "fp": 3227,
+        "fn": 3254,
+        "tp": 16496
+      },
+      "deberta": {
+        "count": 31349,
+        "accuracy": 0.8221952853360553,
+        "macro_f1": 0.811555521668826,
+        "harmful_precision": 0.872112557748845,
+        "harmful_recall": 0.8411139240506329,
+        "harmful_f1": 0.8563328006598279,
+        "false_positive_rate": 0.2100181050090525,
+        "tn": 9163,
+        "fp": 2436,
+        "fn": 3138,
+        "tp": 16612
+      },
+      "mcnemar": {
+        "a_only": 1871,
+        "d_only": 2778,
+        "p": 1.547844284855385e-40
+      }
+    },
+    "negation": {
+      "n": 2778,
+      "clean": 1062,
+      "harmful": 1716,
+      "model_a": {
+        "count": 2778,
+        "accuracy": 0.7638588912886969,
+        "macro_f1": 0.7507102365996192,
+        "harmful_precision": 0.8117647058823529,
+        "harmful_recall": 0.8041958041958042,
+        "harmful_f1": 0.8079625292740047,
+        "false_positive_rate": 0.3013182674199623,
+        "tn": 742,
+        "fp": 320,
+        "fn": 336,
+        "tp": 1380
+      },
+      "deberta": {
+        "count": 2778,
+        "accuracy": 0.806695464362851,
+        "macro_f1": 0.7981059567963265,
+        "harmful_precision": 0.8605504587155963,
+        "harmful_recall": 0.8199300699300699,
+        "harmful_f1": 0.8397493285586393,
+        "false_positive_rate": 0.21468926553672316,
+        "tn": 834,
+        "fp": 228,
+        "fn": 309,
+        "tp": 1407
+      },
+      "mcnemar": {
+        "a_only": 187,
+        "d_only": 306,
+        "p": 9.323019723440386e-08
+      }
+    },
+    "short_le10": {
+      "n": 1642,
+      "clean": 978,
+      "harmful": 664,
+      "model_a": {
+        "count": 1642,
+        "accuracy": 0.8002436053593179,
+        "macro_f1": 0.790156801077238,
+        "harmful_precision": 0.7718446601941747,
+        "harmful_recall": 0.7183734939759037,
+        "harmful_f1": 0.7441497659906396,
+        "false_positive_rate": 0.1441717791411043,
+        "tn": 837,
+        "fp": 141,
+        "fn": 187,
+        "tp": 477
+      },
+      "deberta": {
+        "count": 1642,
+        "accuracy": 0.8319123020706456,
+        "macro_f1": 0.8211950003156366,
+        "harmful_precision": 0.8368055555555556,
+        "harmful_recall": 0.7259036144578314,
+        "harmful_f1": 0.7774193548387097,
+        "false_positive_rate": 0.09611451942740286,
+        "tn": 884,
+        "fp": 94,
+        "fn": 182,
+        "tp": 482
+      },
+      "mcnemar": {
+        "a_only": 94,
+        "d_only": 146,
+        "p": 0.0009549735200305356
+      }
+    },
+    "long_gt200": {
+      "n": 554,
+      "clean": 165,
+      "harmful": 389,
+      "model_a": {
+        "count": 554,
+        "accuracy": 0.7942238267148014,
+        "macro_f1": 0.7088458205019454,
+        "harmful_precision": 0.7956989247311828,
+        "harmful_recall": 0.9511568123393316,
+        "harmful_f1": 0.8665105386416861,
+        "false_positive_rate": 0.5757575757575758,
+        "tn": 70,
+        "fp": 95,
+        "fn": 19,
+        "tp": 370
+      },
+      "deberta": {
+        "count": 554,
+        "accuracy": 0.8212996389891697,
+        "macro_f1": 0.7795888842003738,
+        "harmful_precision": 0.8571428571428571,
+        "harmful_recall": 0.8946015424164524,
+        "harmful_f1": 0.8754716981132076,
+        "false_positive_rate": 0.3515151515151515,
+        "tn": 107,
+        "fp": 58,
+        "fn": 41,
+        "tp": 348
+      },
+      "mcnemar": {
+        "a_only": 35,
+        "d_only": 50,
+        "p": 0.12839640292640084
+      }
+    },
+    "lexicon": {
+      "n": 2185,
+      "clean": 100,
+      "harmful": 2085,
+      "model_a": {
+        "count": 2185,
+        "accuracy": 0.9519450800915332,
+        "macro_f1": 0.6488348065664102,
+        "harmful_precision": 0.9647887323943662,
+        "harmful_recall": 0.9856115107913669,
+        "harmful_f1": 0.9750889679715302,
+        "false_positive_rate": 0.75,
+        "tn": 25,
+        "fp": 75,
+        "fn": 30,
+        "tp": 2055
+      },
+      "deberta": {
+        "count": 2185,
+        "accuracy": 0.9620137299771166,
+        "macro_f1": 0.7224122756667815,
+        "harmful_precision": 0.9699530516431925,
+        "harmful_recall": 0.9908872901678657,
+        "harmful_f1": 0.9803084223013049,
+        "false_positive_rate": 0.64,
+        "tn": 36,
+        "fp": 64,
+        "fn": 19,
+        "tp": 2066
+      },
+      "mcnemar": {
+        "a_only": 23,
+        "d_only": 45,
+        "p": 0.01033766119369546
+      }
+    },
+    "quote_lexicon": {
+      "n": 15,
+      "clean": 3,
+      "harmful": 12,
+      "model_a": {
+        "count": 15,
+        "accuracy": 0.8,
+        "macro_f1": 0.7204968944099379,
+        "harmful_precision": 0.9090909090909091,
+        "harmful_recall": 0.8333333333333334,
+        "harmful_f1": 0.8695652173913043,
+        "false_positive_rate": 0.3333333333333333,
+        "tn": 2,
+        "fp": 1,
+        "fn": 2,
+        "tp": 10
+      },
+      "deberta": {
+        "count": 15,
+        "accuracy": 0.8,
+        "macro_f1": 0.4444444444444444,
+        "harmful_precision": 0.8,
+        "harmful_recall": 1.0,
+        "harmful_f1": 0.8888888888888888,
+        "false_positive_rate": 1.0,
+        "tn": 0,
+        "fp": 3,
+        "fn": 0,
+        "tp": 12
+      },
+      "mcnemar": {
+        "a_only": 2,
+        "d_only": 2,
+        "p": 1.0
+      }
+    }
+  }
+}

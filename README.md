@@ -50,8 +50,15 @@ uv run --no-sync python -m bigdb_mvp.korean_web
 
 기본 주소는 `http://127.0.0.1:8086/`이다.
 
+## 소논문
+
+**다출처 한국어 유해표현 통합 데이터에서 문맥 입력 분류기의 오류 분석: 문장 밖 대상을 겨냥한 공격의 탐지** (조규상·서재철·윤건호, 교신저자 김장원)
+
+논문에 쓰인 데이터·코드가 논문의 어느 절·그림·표에 대응하는지, 실행 방법과 팀원별 역할 분담은 [`paper/README.md`](paper/README.md)에 정리했다. 실험 결과 JSON, 논문 그림, 제출용 실험 코드 묶음도 `paper/`에 있다.
+
 ## 저장소 안내
 
+- [소논문 데이터·코드·역할 분담](paper/README.md)
 - [웹 설계와 판정·강조의 의미](DESIGN.md)
 - [HDFS·Spark·MapReduce 실행 및 검증](bigdata/README.md)
 - [모델 실험과 재현](experiments/README.md)

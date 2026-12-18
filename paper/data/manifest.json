@@ -1,0 +1,208 @@
+{
+  "version": "korean6-v2",
+  "seed": 42,
+  "schema": {
+    "description": "Corpus contract; labels retain their source-specific meaning.",
+    "properties": {
+      "text": {
+        "title": "Text",
+        "type": "string"
+      },
+      "label": {
+        "enum": [
+          "clean",
+          "harmful"
+        ],
+        "title": "Label",
+        "type": "string"
+      },
+      "language": {
+        "const": "ko",
+        "default": "ko",
+        "title": "Language",
+        "type": "string"
+      },
+      "source": {
+        "title": "Source",
+        "type": "string"
+      },
+      "source_split": {
+        "default": "train",
+        "title": "Source Split",
+        "type": "string"
+      },
+      "group_id": {
+        "title": "Group Id",
+        "type": "string"
+      },
+      "text_sha256": {
+        "title": "Text Sha256",
+        "type": "string"
+      },
+      "split": {
+        "default": "train",
+        "enum": [
+          "train",
+          "validation",
+          "test"
+        ],
+        "title": "Split",
+        "type": "string"
+      },
+      "source_labels_json": {
+        "title": "Source Labels Json",
+        "type": "string"
+      },
+      "target_labels": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Target Labels",
+        "type": "array"
+      },
+      "expression_labels": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Expression Labels",
+        "type": "array"
+      },
+      "context_text": {
+        "default": "",
+        "title": "Context Text",
+        "type": "string"
+      },
+      "context_kind": {
+        "default": "unavailable",
+        "enum": [
+          "article_title",
+          "available_context",
+          "unavailable"
+        ],
+        "title": "Context Kind",
+        "type": "string"
+      }
+    },
+    "required": [
+      "text",
+      "label",
+      "source",
+      "group_id",
+      "text_sha256",
+      "source_labels_json",
+      "target_labels",
+      "expression_labels"
+    ],
+    "title": "ExperimentRow",
+    "type": "object"
+  },
+  "schema_sha256": "800fbced97944596a53a49bf9c9465a5f21773fe0f840ab9cfea2993c4621767",
+  "dataset_sha256": "364854dcf55d310a6965324ab5b91929165cc4a4da0fe44b08eda19c06979d4a",
+  "sources": [
+    {
+      "source": "nikl",
+      "sha256": "73d9558e06a057f11d2910dfc13b57e287128c6b3aeba649b28a560c79fd5b8f",
+      "license": "restricted_local_review_required",
+      "raw_rows": 2109,
+      "accepted_rows": 2109
+    },
+    {
+      "source": "unsmile",
+      "sha256": "75f67b6c1c5bf8758df9f7d442f3acc188dc6a2c7ab13577e3b9ea88ad301866",
+      "license": "CC-BY-NC-ND-4.0",
+      "raw_rows": 15005,
+      "accepted_rows": 15003
+    },
+    {
+      "source": "kold",
+      "sha256": "f1873f3fa3b8d6a738fcb709538a0c6aa9c058a9921019f6b5002748d8e04b2b",
+      "license": "license-not-declared-local-analysis-only",
+      "raw_rows": 40429,
+      "accepted_rows": 40429
+    },
+    {
+      "source": "beep",
+      "sha256": [
+        "ebebacdcd023af2c4acc8c0a37695fb6433ac04fc009feff8f222724e303a5a9",
+        "80fcb349633ddf38062c17363f18e62b3e533640c2a31ba50468963ff5db1492"
+      ],
+      "license": "CC-BY-SA-4.0",
+      "raw_rows": 7896,
+      "accepted_rows": 7896
+    },
+    {
+      "source": "kmhas",
+      "sha256": [
+        "ca9145afc5fd70a2222094daa427e57a08b309cb42dcce7986528b44eb0e7008"
+      ],
+      "license": "CC-BY-SA-4.0",
+      "raw_rows": 78977,
+      "accepted_rows": 78977
+    },
+    {
+      "source": "khaters",
+      "sha256": [
+        "e1eb9a7e7a7693a1d0e03f206a72247b98b703fdda8db8d74f25ddc8679aa437"
+      ],
+      "license": "CC-BY-4.0",
+      "raw_rows": 172158,
+      "accepted_rows": 172157
+    }
+  ],
+  "raw_rows": 316574,
+  "parsed_rows": 316571,
+  "accepted_rows": 311661,
+  "parse_exclusions": {
+    "khaters:empty_text": 1,
+    "unsmile:unsmile_conflicting_or_missing_labels": 2
+  },
+  "dedup_exclusions": {
+    "consistent_duplicate_rows": 3272,
+    "conflicting_binary_rows": 1638,
+    "conflicting_binary_sets": 810
+  },
+  "label_counts": {
+    "harmful": 196333,
+    "clean": 115328
+  },
+  "source_counts": {
+    "nikl": 2109,
+    "unsmile": 14984,
+    "kold": 40178,
+    "beep": 7123,
+    "kmhas": 78540,
+    "khaters": 168727
+  },
+  "split_counts": {
+    "train": 249732,
+    "test": 31349,
+    "validation": 30580
+  },
+  "source_split_counts": {
+    "nikl/train": 1693,
+    "nikl/test": 211,
+    "nikl/validation": 205,
+    "unsmile/train": 12025,
+    "unsmile/validation": 1461,
+    "unsmile/test": 1498,
+    "kold/train": 32415,
+    "kold/test": 4179,
+    "kold/validation": 3584,
+    "beep/train": 5851,
+    "beep/validation": 570,
+    "beep/test": 702,
+    "kmhas/validation": 7860,
+    "kmhas/train": 62845,
+    "kmhas/test": 7835,
+    "khaters/train": 134903,
+    "khaters/test": 16924,
+    "khaters/validation": 16900
+  },
+  "normalized_text_split_overlap": 0,
+  "group_split_overlap": 0,
+  "normalization": "Whitespace collapse only; punctuation, negation and case preserved. ",
+  "grouping": "Transitive union before dedup of normalized text, source document id and shared article titles (>=8 characters with alphanumeric content). ",
+  "targets": "Source-prefixed original labels; no unsupported cross-source ontology equivalence. BEEP bias is retained as bias, not inferred target identity. ",
+  "deduplication": "Exact normalized duplicates only; no exhaustive near-duplicate claim. All consistent source annotations retained in source_labels_json. ",
+  "split_method": "SHA256(seed:component_digest) thresholds 0.8/0.9; approximate 80/10/10 by groups. "
+}
