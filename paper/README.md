@@ -1,9 +1,9 @@
 # 소논문 공개 자료 · 혐오체인 (2조)
 
 **논문 제목:** 다출처 한국어 유해표현 통합 데이터에서 문맥 입력 분류기의 오류 분석: 문장 밖 대상을 겨냥한 공격의 탐지
-(Error Analysis of a Context-Aware Classifier on Merged Multi-Source Korean Harmful Speech Data: Detecting Attacks Whose Target Lies Outside the Sentence)
+(Error Analysis of a Context-Aware Classifier on Merged Multi-Source Korean Harmful Speech Data: Detecting Attacks Whose Target Lies Outside the Sentence)  
 
-**저자:** 조규상, 서재철, 윤건호 (국립군산대학교 소프트웨어학과), 김장원 (교신저자)
+**저자:** 조규상, 서재철, 윤건호 (국립군산대학교 소프트웨어학과), 김장원 (교신저자)  
 **과목:** 2026학년도 2학기 AI기반빅데이터프로젝트
 
 이 폴더는 소논문에 쓰인 데이터 요약·실험 결과·그림·실험 코드 묶음을 모은 곳이다. 저장소의 나머지 폴더(`bigdata/`, `src/`, `experiments/`, `config/`, `data/`, `submission/`)에 있는 코드와 데이터 중 논문에 쓰인 것은 아래 표에 함께 적었다.
